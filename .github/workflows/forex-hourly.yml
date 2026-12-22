@@ -1,8 +1,13 @@
 name: FOREX 每小时更新
 
 on:
-  # 仅按需手动触发（手机 GitHub App / 网页 Actions → Run workflow），不设定时
+  # 仅按需手动触发，不设定时：
+  # 1) 手机网页/GitHub App 编辑 trigger.txt 并提交（推送触发）
+  # 2) 电脑/手机 Actions → Run workflow
   workflow_dispatch:
+  push:
+    paths:
+      - "trigger.txt"
 
 permissions:
   contents: write
