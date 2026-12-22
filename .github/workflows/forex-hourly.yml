@@ -1,0 +1,75 @@
+name: FOREX 每小时更新
+
+on:
+  # 仅按需手动触发（手机 GitHub App / 网页 Actions → Run workflow），不设定时
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: forex-hourly
+  cancel-in-progress: false
+
+jobs:
+  forex:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: 安装中文字体（折线图标题/坐标轴）
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+
+      - name: 安装 Python 依赖
+        run: pip install -r requirements.txt
+
+      - name: 更新 4H / 1H 数据并生成图表
+        env:
+          TZ: Asia/Shanghai
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          FEISHU_FOLDER_URL: https://ycn530khk6a1.feishu.cn/drive/folder/EMkrfpIrXlDDnRdI6VBcNSPSnfg
+        run: python run_update.py
+
+      - name: 同步飞书（云空间 / 多维表格 / 群机器人）
+        if: always()
+        continue-on-error: true
+        env:
+          TZ: Asia/Shanghai
+          FEISHU_APP_ID: ${{ secrets.FEISHU_APP_ID }}
+          FEISHU_APP_SECRET: ${{ secrets.FEISHU_APP_SECRET }}
+          FEISHU_FOLDER_TOKEN: ${{ secrets.FEISHU_FOLDER_TOKEN }}
+          FEISHU_BITABLE_APP_TOKEN: ${{ secrets.FEISHU_BITABLE_APP_TOKEN }}
+          FEISHU_BITABLE_TABLE_ID: ${{ secrets.FEISHU_BITABLE_TABLE_ID }}
+          FEISHU_WEBHOOK_URL: ${{ secrets.FEISHU_WEBHOOK_URL }}
+          FEISHU_WEBHOOK_SECRET: ${{ secrets.FEISHU_WEBHOOK_SECRET }}
+          FEISHU_FOLDER_URL: https://ycn530khk6a1.feishu.cn/drive/folder/EMkrfpIrXlDDnRdI6VBcNSPSnfg
+        run: python feishu_sync.py
+
+      - name: 提交状态与最新 CSV 回仓库
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state latest
+          if git diff --cached --quiet; then
+            echo "no state change"
+          else
+            git commit -m "chore: forex update $(date -u +%Y-%m-%dT%H:%MZ)"
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" || true
+            git push
+          fi
+
+      - name: 上传产物（xlsx / CSV / PNG）
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: forex-outputs-${{ github.run_id }}
+          path: out/
+          retention-days: 30
