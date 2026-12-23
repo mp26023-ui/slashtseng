@@ -2,9 +2,12 @@ name: FOREX 每小时更新
 
 on:
   # 仅按需手动触发，不设定时：
-  # 1) 手机网页/GitHub App 编辑 trigger.txt 并提交（推送触发）
-  # 2) 电脑/手机 Actions → Run workflow
+  # 1) 手机新建标题含「更新」的 Issue（仅仓库主人 mp26023-ui 有效）
+  # 2) 手机网页/GitHub App 编辑 trigger.txt 并提交（推送触发）
+  # 3) 电脑/手机 Actions → Run workflow
   workflow_dispatch:
+  issues:
+    types: [opened]
   push:
     paths:
       - "trigger.txt"
@@ -18,6 +21,8 @@ concurrency:
 
 jobs:
   forex:
+    # Issue 触发只认仓库主人 mp26023-ui 且标题含「更新」
+    if: github.event_name != 'issues' || (github.event.issue.user.login == 'mp26023-ui' && contains(github.event.issue.title, '更新'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
