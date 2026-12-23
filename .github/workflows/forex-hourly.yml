@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 concurrency:
   group: forex-hourly
@@ -75,6 +76,12 @@ jobs:
             git pull --rebase --autostash origin "${GITHUB_REF_NAME}" || true
             git push
           fi
+
+      - name: 关闭触发 Issue（手机触发时自动收尾）
+        if: always() && github.event_name == 'issues'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh issue close ${{ github.event.issue.number }} --reason completed -c "云端更新已执行，结果见 Actions 运行记录。" || true
 
       - name: 上传产物（xlsx / CSV / PNG）
         if: always()
